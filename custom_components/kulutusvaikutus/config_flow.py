@@ -78,7 +78,7 @@ def _contract_schema(provider: str, defaults: dict[str, Any]) -> vol.Schema:
                 min=0,
                 max=1000,
                 step=0.01,
-                unit_of_measurement="€/kk",
+                unit_of_measurement="€",
                 mode=selector.NumberSelectorMode.BOX,
             )
         ),

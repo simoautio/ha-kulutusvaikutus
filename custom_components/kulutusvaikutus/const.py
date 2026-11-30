@@ -71,7 +71,7 @@ PROVIDER_FORMULAS: Final[dict[str, Formula]] = {
 PROVIDER_TITLES: Final[dict[str, str]] = {
     PROVIDER_OOMI: "Oomi Jousto",
     PROVIDER_VAASAN_SAHKO: "Vaasan Sähkö Vaikuttaja",
-    PROVIDER_CUSTOM: "Sähkösopimus",
+    PROVIDER_CUSTOM: "Kulutusvaikutus",
 }
 
 PROVIDERS: Final = [PROVIDER_OOMI, PROVIDER_VAASAN_SAHKO, PROVIDER_CUSTOM]

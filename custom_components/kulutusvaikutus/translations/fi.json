@@ -18,7 +18,7 @@
         "description": "Syötä hinnat sellaisina kuin ne ovat sopimuksessasi (sis. alv).",
         "data": {
           "fixed_price": "Kiinteä energian hinta",
-          "base_fee": "Perusmaksu",
+          "base_fee": "Perusmaksu kuukaudessa",
           "vat_percent": "Arvonlisävero",
           "resolution": "Laskentajakso",
           "include_vat": "Lisää arvonlisävero kulutusvaikutukseen",
@@ -50,7 +50,7 @@
         "description": "Syötä hinnat sellaisina kuin ne ovat sopimuksessasi (sis. alv).",
         "data": {
           "fixed_price": "Kiinteä energian hinta",
-          "base_fee": "Perusmaksu",
+          "base_fee": "Perusmaksu kuukaudessa",
           "vat_percent": "Arvonlisävero",
           "resolution": "Laskentajakso",
           "include_vat": "Lisää arvonlisävero kulutusvaikutukseen",

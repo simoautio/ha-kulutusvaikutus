@@ -18,7 +18,7 @@
         "description": "Enter the prices as they appear in your contract (including VAT).",
         "data": {
           "fixed_price": "Fixed energy price",
-          "base_fee": "Basic fee",
+          "base_fee": "Basic fee per month",
           "vat_percent": "Value added tax",
           "resolution": "Calculation period",
           "include_vat": "Add VAT to the consumption impact",
@@ -50,7 +50,7 @@
         "description": "Enter the prices as they appear in your contract (including VAT).",
         "data": {
           "fixed_price": "Fixed energy price",
-          "base_fee": "Basic fee",
+          "base_fee": "Basic fee per month",
           "vat_percent": "Value added tax",
           "resolution": "Calculation period",
           "include_vat": "Add VAT to the consumption impact",
