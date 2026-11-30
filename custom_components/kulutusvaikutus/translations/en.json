@@ -1,0 +1,120 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kulutusvaikutus",
+        "description": "Choose your electricity contract and the sensor that measures total electricity consumption (a cumulative energy reading, e.g. kWh).",
+        "data": {
+          "provider": "Electricity contract",
+          "energy_sensor": "Consumption sensor"
+        },
+        "data_description": {
+          "provider": "The contract determines the formula. Choose \"Other contract\" if yours is not listed.",
+          "energy_sensor": "An increasing energy meter, for example the total consumption from your main meter or a P1 reader."
+        }
+      },
+      "contract": {
+        "title": "Contract details",
+        "description": "Enter the prices as they appear in your contract (including VAT).",
+        "data": {
+          "fixed_price": "Fixed energy price",
+          "base_fee": "Basic fee",
+          "vat_percent": "Value added tax",
+          "resolution": "Calculation period",
+          "include_vat": "Add VAT to the consumption impact",
+          "floor_zero": "Energy price cannot be negative"
+        },
+        "data_description": {
+          "fixed_price": "The fixed price of the contract without the consumption impact.",
+          "base_fee": "Monthly basic fee.",
+          "resolution": "Whether the consumption impact is calculated per quarter hour or per hour.",
+          "floor_zero": "The sum of the fixed price and the consumption impact is limited to at least zero."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Consumption impact is already being calculated for this sensor."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kulutusvaikutus",
+        "data": {
+          "provider": "Electricity contract",
+          "energy_sensor": "Consumption sensor"
+        }
+      },
+      "contract": {
+        "title": "Contract details",
+        "description": "Enter the prices as they appear in your contract (including VAT).",
+        "data": {
+          "fixed_price": "Fixed energy price",
+          "base_fee": "Basic fee",
+          "vat_percent": "Value added tax",
+          "resolution": "Calculation period",
+          "include_vat": "Add VAT to the consumption impact",
+          "floor_zero": "Energy price cannot be negative"
+        }
+      }
+    }
+  },
+  "selector": {
+    "provider": {
+      "options": {
+        "oomi_jousto": "Oomi Jousto",
+        "vaasan_sahko_vaikuttaja": "Vaasan Sähkö Vaikuttaja",
+        "custom": "Other contract (define the formula)"
+      }
+    },
+    "resolution": {
+      "options": {
+        "15": "Quarter hour (15 min)",
+        "60": "Hour"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "impact": {
+        "name": "Consumption impact"
+      },
+      "effective_price": {
+        "name": "Energy price with consumption impact"
+      },
+      "weighted_average_price": {
+        "name": "Consumption weighted average price"
+      },
+      "average_spot_price": {
+        "name": "Average spot price"
+      },
+      "current_spot_price": {
+        "name": "Current spot price (calculation period)"
+      },
+      "spot_price_quarter": {
+        "name": "Spot price 15 min (incl. VAT)"
+      },
+      "current_price_difference": {
+        "name": "Current spot price vs. average"
+      },
+      "consumption": {
+        "name": "Consumption this month"
+      },
+      "impact_cost": {
+        "name": "Consumption impact cost"
+      },
+      "energy_cost": {
+        "name": "Energy cost this month"
+      },
+      "total_cost": {
+        "name": "Electricity bill this month"
+      },
+      "previous_impact": {
+        "name": "Previous month consumption impact"
+      },
+      "prices_updated": {
+        "name": "Prices updated"
+      }
+    }
+  }
+}

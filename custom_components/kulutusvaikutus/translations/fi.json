@@ -1,0 +1,120 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kulutusvaikutus",
+        "description": "Valitse sähköyhtiö ja sopimus sekä sensori, joka mittaa sähkön kokonaiskulutusta (kumulatiivinen energialukema, esim. kWh).",
+        "data": {
+          "provider": "Sähkösopimus",
+          "energy_sensor": "Kulutusta mittaava sensori"
+        },
+        "data_description": {
+          "provider": "Sopimus määrää laskentakaavan. Valitse \"Muu sopimus\", jos omaasi ei löydy listalta.",
+          "energy_sensor": "Kasvava energiamittari, esimerkiksi sähköpääkeskuksen tai P1-lukijan kokonaiskulutus."
+        }
+      },
+      "contract": {
+        "title": "Sopimuksen tiedot",
+        "description": "Syötä hinnat sellaisina kuin ne ovat sopimuksessasi (sis. alv).",
+        "data": {
+          "fixed_price": "Kiinteä energian hinta",
+          "base_fee": "Perusmaksu",
+          "vat_percent": "Arvonlisävero",
+          "resolution": "Laskentajakso",
+          "include_vat": "Lisää arvonlisävero kulutusvaikutukseen",
+          "floor_zero": "Energian hinta ei voi olla negatiivinen"
+        },
+        "data_description": {
+          "fixed_price": "Sopimuksen kiinteä hinta ilman kulutusvaikutusta.",
+          "base_fee": "Kuukausittainen perusmaksu.",
+          "resolution": "Lasketaanko kulutusvaikutus vartin vai tunnin tarkkuudella.",
+          "floor_zero": "Kiinteän hinnan ja kulutusvaikutuksen summa rajataan vähintään nollaan."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Tälle sensorille on jo määritetty kulutusvaikutuksen laskenta."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kulutusvaikutus",
+        "data": {
+          "provider": "Sähkösopimus",
+          "energy_sensor": "Kulutusta mittaava sensori"
+        }
+      },
+      "contract": {
+        "title": "Sopimuksen tiedot",
+        "description": "Syötä hinnat sellaisina kuin ne ovat sopimuksessasi (sis. alv).",
+        "data": {
+          "fixed_price": "Kiinteä energian hinta",
+          "base_fee": "Perusmaksu",
+          "vat_percent": "Arvonlisävero",
+          "resolution": "Laskentajakso",
+          "include_vat": "Lisää arvonlisävero kulutusvaikutukseen",
+          "floor_zero": "Energian hinta ei voi olla negatiivinen"
+        }
+      }
+    }
+  },
+  "selector": {
+    "provider": {
+      "options": {
+        "oomi_jousto": "Oomi Jousto",
+        "vaasan_sahko_vaikuttaja": "Vaasan Sähkö Vaikuttaja",
+        "custom": "Muu sopimus (määritä kaava itse)"
+      }
+    },
+    "resolution": {
+      "options": {
+        "15": "Vartti (15 min)",
+        "60": "Tunti"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "impact": {
+        "name": "Kulutusvaikutus"
+      },
+      "effective_price": {
+        "name": "Energian hinta kulutusvaikutuksella"
+      },
+      "weighted_average_price": {
+        "name": "Kulutuksella painotettu keskihinta"
+      },
+      "average_spot_price": {
+        "name": "Pörssisähkön keskihinta"
+      },
+      "current_spot_price": {
+        "name": "Pörssihinta nyt (laskentajakso)"
+      },
+      "spot_price_quarter": {
+        "name": "Pörssihinta 15 min (sis. alv)"
+      },
+      "current_price_difference": {
+        "name": "Pörssihinnan ero keskihintaan nyt"
+      },
+      "consumption": {
+        "name": "Kuukauden kulutus"
+      },
+      "impact_cost": {
+        "name": "Kulutusvaikutuksen kustannus"
+      },
+      "energy_cost": {
+        "name": "Kuukauden energiakustannus"
+      },
+      "total_cost": {
+        "name": "Kuukauden sähkölasku"
+      },
+      "previous_impact": {
+        "name": "Edellisen kuukauden kulutusvaikutus"
+      },
+      "prices_updated": {
+        "name": "Hinnat päivitetty"
+      }
+    }
+  }
+}
