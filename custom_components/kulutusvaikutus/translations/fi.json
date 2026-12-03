@@ -19,7 +19,10 @@
         "data": {
           "fixed_price": "Kiinteä energian hinta",
           "base_fee": "Perusmaksu kuukaudessa",
+          "transfer_price": "Siirtohinta",
+          "electricity_tax": "Sähkövero",
           "vat_percent": "Arvonlisävero",
+          "cheap_period_hours": "Halvimman jakson pituus",
           "resolution": "Laskentajakso",
           "include_vat": "Lisää arvonlisävero kulutusvaikutukseen",
           "floor_zero": "Energian hinta ei voi olla negatiivinen"
@@ -28,7 +31,10 @@
           "fixed_price": "Sopimuksen kiinteä hinta ilman kulutusvaikutusta.",
           "base_fee": "Kuukausittainen perusmaksu.",
           "resolution": "Lasketaanko kulutusvaikutus vartin vai tunnin tarkkuudella.",
-          "floor_zero": "Kiinteän hinnan ja kulutusvaikutuksen summa rajataan vähintään nollaan."
+          "floor_zero": "Kiinteän hinnan ja kulutusvaikutuksen summa rajataan vähintään nollaan.",
+          "transfer_price": "Verkkoyhtiösi siirtomaksu kilowattitunnilta, sis. alv. Käytetään vain kokonaishinnan laskentaan. Jätä 0, jos et halua sitä mukaan.",
+          "electricity_tax": "Sähkövero ja huoltovarmuusmaksu, sis. alv. Käytetään vain kokonaishinnan laskentaan.",
+          "cheap_period_hours": "Kuinka pitkää yhtenäistä halvinta jaksoa päivästä etsitään, esimerkiksi varaajan lämmitykseen tai auton lataukseen."
         }
       }
     },
@@ -43,6 +49,10 @@
         "data": {
           "provider": "Sähkösopimus",
           "energy_sensor": "Kulutusta mittaava sensori"
+        },
+        "data_description": {
+          "provider": "Sopimus määrää laskentakaavan. Valitse \"Muu sopimus\", jos omaasi ei löydy listalta.",
+          "energy_sensor": "Kasvava energiamittari, esimerkiksi sähköpääkeskuksen tai P1-lukijan kokonaiskulutus."
         }
       },
       "contract": {
@@ -51,10 +61,22 @@
         "data": {
           "fixed_price": "Kiinteä energian hinta",
           "base_fee": "Perusmaksu kuukaudessa",
+          "transfer_price": "Siirtohinta",
+          "electricity_tax": "Sähkövero",
           "vat_percent": "Arvonlisävero",
+          "cheap_period_hours": "Halvimman jakson pituus",
           "resolution": "Laskentajakso",
           "include_vat": "Lisää arvonlisävero kulutusvaikutukseen",
           "floor_zero": "Energian hinta ei voi olla negatiivinen"
+        },
+        "data_description": {
+          "fixed_price": "Sopimuksen kiinteä hinta ilman kulutusvaikutusta.",
+          "base_fee": "Kuukausittainen perusmaksu.",
+          "resolution": "Lasketaanko kulutusvaikutus vartin vai tunnin tarkkuudella.",
+          "floor_zero": "Kiinteän hinnan ja kulutusvaikutuksen summa rajataan vähintään nollaan.",
+          "transfer_price": "Verkkoyhtiösi siirtomaksu kilowattitunnilta, sis. alv. Käytetään vain kokonaishinnan laskentaan. Jätä 0, jos et halua sitä mukaan.",
+          "electricity_tax": "Sähkövero ja huoltovarmuusmaksu, sis. alv. Käytetään vain kokonaishinnan laskentaan.",
+          "cheap_period_hours": "Kuinka pitkää yhtenäistä halvinta jaksoa päivästä etsitään, esimerkiksi varaajan lämmitykseen tai auton lataukseen."
         }
       }
     }
@@ -63,6 +85,9 @@
     "provider": {
       "options": {
         "oomi_jousto": "Oomi Jousto",
+        "lumme_joustosahko": "Lumme Energia Joustosähkö",
+        "helen_valkkysahko": "Helen Välkkysähkö (myös Väre Välkky)",
+        "fortum_duo": "Fortum Duo",
         "vaasan_sahko_vaikuttaja": "Vaasan Sähkö Vaikuttaja",
         "custom": "Muu sopimus (määritä kaava itse)"
       }
@@ -114,6 +139,26 @@
       },
       "prices_updated": {
         "name": "Hinnat päivitetty"
+      },
+      "total_price": {
+        "name": "Sähkön kokonaishinta"
+      },
+      "energy_dashboard_price": {
+        "name": "Energia-näkymän hinta"
+      },
+      "price_rank": {
+        "name": "Vartin sijoitus päivän hinnoissa"
+      },
+      "cheapest_period_start": {
+        "name": "Halvin jakso alkaa"
+      }
+    },
+    "binary_sensor": {
+      "cheaper_than_average": {
+        "name": "Sähkö keskihintaa halvempaa"
+      },
+      "cheapest_period_active": {
+        "name": "Halvin jakso käynnissä"
       }
     }
   }

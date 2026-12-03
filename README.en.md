@@ -64,7 +64,10 @@ Or: **Settings → Devices & services → Add integration → Kulutusvaikutus**.
 | Consumption sensor | The energy sensor (kWh) for your home's total consumption. |
 | Fixed energy price | Your contract price in c/kWh, including VAT. |
 | Basic fee per month | Your monthly fee in €. Leave 0 if there is none. |
+| Transfer price | Your grid company's fee in c/kWh incl. VAT. Only affects the *Total electricity price* sensor. May be left at 0. |
+| Electricity tax | Pre-filled with 2.918 c/kWh (tax class I incl. VAT). Only affects the total price. |
 | Value added tax | Pre-filled with 25.5 %. |
+| Length of the cheapest period | How long a continuous cheapest period to look for each day (default 3 h). |
 
 *Other contract* additionally asks for the calculation period (quarter hour or hour), whether VAT is added to the impact, and whether the energy price is floored at zero.
 
@@ -76,7 +79,10 @@ Sensors appear immediately. If Home Assistant has history for the consumption se
 
 | Contract | Period | Notes |
 | --- | --- | --- |
-| **Oomi Jousto** | quarter hour | According to Oomi's product terms (valid from 1 April 2026) |
+| **Oomi Jousto** | quarter hour | Oomi's product terms, valid from 1 April 2026 |
+| **Lumme Energia Joustosähkö** | quarter hour | Consumer terms, valid from 1 January 2026 |
+| **Helen Välkkysähkö** (also former Väre Välkky) | quarter hour | Fixed-term Välkky terms. Energy price cannot be negative. |
+| **Fortum Duo** | hour | As described on Fortum's product page |
 | **Vaasan Sähkö Vaikuttaja** | hour | Energy fee + impact cannot be negative |
 | **Other contract** | quarter hour or hour | You define the formula |
 
@@ -89,6 +95,12 @@ Sensors appear immediately. If Home Assistant has history for the consumption se
 | **Consumption impact cost** | € | The impact in euros. Negative means savings. |
 | **Current spot price vs. average** | c/kWh | Negative = using electricity now improves your impact. |
 | **Spot price 15 min (incl. VAT)** | c/kWh | Current quarter-hour price, with today's and tomorrow's prices as attributes. |
+| **Total electricity price** | c/kWh | Energy + impact + transfer + electricity tax. |
+| Electricity cheaper than average | on / off | On when the price is below the monthly average, i.e. using electricity now improves your impact. |
+| Cheapest period active | on / off | On during today's cheapest continuous period (default 3 h). |
+| Cheapest period starts | time | Start of today's cheapest period; end, average price and tomorrow's period as attributes. |
+| Quarter-hour rank in today's prices | 1–96 | 1 = the cheapest quarter hour of the day. |
+| Energy dashboard price | EUR/kWh | Price of electricity used right now, for the Energy dashboard (see below) |
 | Consumption weighted average price | c/kWh | `A / B` of the formula |
 | Average spot price | c/kWh | `C` of the formula, month to date |
 | Current spot price (calculation period) | c/kWh | Current price per your contract's period |
@@ -97,6 +109,12 @@ Sensors appear immediately. If Home Assistant has history for the consumption se
 | Electricity bill this month | € | Energy cost + basic fee. Excludes grid fees and electricity tax. |
 | Previous month consumption impact | c/kWh | Final value of last month – compare with your invoice |
 | Prices updated | time | When spot prices were last fetched |
+
+## Energy dashboard
+
+To let Home Assistant's Energy dashboard calculate costs: **Settings → Dashboards → Energy → Electricity grid → grid consumption**, choose **Use an entity with current price** and select **Energy dashboard price**.
+
+The sensor is the price of a kilowatt-hour used right now: fixed price + (current spot price − monthly average) + transfer + electricity tax. Summed over the month this matches an invoice corrected with the consumption impact. Basic fees are not included.
 
 ## Charting the spot price
 

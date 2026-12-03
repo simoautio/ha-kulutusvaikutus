@@ -37,22 +37,30 @@ from .api import PriceApiError, fetch_prices
 from .calc import (
     SLOT_SECONDS,
     EnergyTracker,
+    cheapest_period,
     compute_impact,
     month_bounds,
     month_key,
+    price_rank,
     slot_start,
 )
 from .const import (
     CONF_BASE_FEE,
+    CONF_CHEAP_PERIOD_HOURS,
+    CONF_ELECTRICITY_TAX,
     CONF_ENERGY_SENSOR,
     CONF_FIXED_PRICE,
     CONF_FLOOR_ZERO,
     CONF_INCLUDE_VAT,
     CONF_PROVIDER,
     CONF_RESOLUTION,
+    CONF_TRANSFER_PRICE,
     CONF_VAT_PERCENT,
     DEFAULT_BASE_FEE,
+    DEFAULT_CHEAP_PERIOD_HOURS,
+    DEFAULT_ELECTRICITY_TAX,
     DEFAULT_FIXED_PRICE,
+    DEFAULT_TRANSFER_PRICE,
     DEFAULT_VAT_PERCENT,
     DOMAIN,
     MARKET_TIME_ZONE,
@@ -100,6 +108,21 @@ class Snapshot:
     today_min: float | None = None
     today_max: float | None = None
     tomorrow_available: bool = False
+    # Fixed price + impact + transfer + electricity tax (c/kWh).
+    total_price: float | None = None
+    # Marginal price of electricity used right now (EUR/kWh).
+    energy_dashboard_price: float | None = None
+    cheaper_than_average: bool | None = None
+    # 1 = the cheapest quarter hour of today.
+    price_rank: int | None = None
+    # The cheapest run of consecutive quarter hours of today and tomorrow.
+    cheapest_start: datetime | None = None
+    cheapest_end: datetime | None = None
+    cheapest_average: float | None = None
+    tomorrow_cheapest_start: datetime | None = None
+    tomorrow_cheapest_end: datetime | None = None
+    tomorrow_cheapest_average: float | None = None
+    cheapest_active: bool | None = None
 
 
 class KulutusvaikutusCoordinator(DataUpdateCoordinator[Snapshot]):
@@ -128,6 +151,18 @@ class KulutusvaikutusCoordinator(DataUpdateCoordinator[Snapshot]):
         )
         self.fixed_price: float = config.get(CONF_FIXED_PRICE, DEFAULT_FIXED_PRICE)
         self.base_fee: float = config.get(CONF_BASE_FEE, DEFAULT_BASE_FEE)
+        self.transfer_price: float = config.get(
+            CONF_TRANSFER_PRICE, DEFAULT_TRANSFER_PRICE
+        )
+        self.electricity_tax: float = config.get(
+            CONF_ELECTRICITY_TAX, DEFAULT_ELECTRICITY_TAX
+        )
+        self._cheap_period_slots = max(
+            1,
+            round(
+                config.get(CONF_CHEAP_PERIOD_HOURS, DEFAULT_CHEAP_PERIOD_HOURS) * 4
+            ),
+        )
         vat_percent = config.get(CONF_VAT_PERCENT, DEFAULT_VAT_PERCENT)
         self._vat_multiplier = 1 + vat_percent / 100
         self._price_multiplier = (
@@ -158,13 +193,14 @@ class KulutusvaikutusCoordinator(DataUpdateCoordinator[Snapshot]):
         now = dt_util.utcnow()
 
         await self._async_refresh_prices(now, force_full=True)
+        # The reading is handled before the month check so that consumption
+        # from before a month change still counts towards the old month.
+        if (state := self.hass.states.get(self.energy_sensor)) is not None:
+            self._process_state(state, now)
         self._roll_month_if_needed(now)
         if not self._backfilled:
             await self._async_backfill_from_statistics(now)
             self._backfilled = True
-
-        if (state := self.hass.states.get(self.energy_sensor)) is not None:
-            self._process_state(state, now)
 
         self._unsubscribers.append(
             async_track_state_change_event(
@@ -235,8 +271,9 @@ class KulutusvaikutusCoordinator(DataUpdateCoordinator[Snapshot]):
         if (state := event.data["new_state"]) is None:
             return
         now = dt_util.utcnow()
+        used = self._process_state(state, now)
         self._roll_month_if_needed(now)
-        if self._process_state(state, now):
+        if used:
             self._schedule_save()
             self.async_set_updated_data(self._snapshot(now))
 
@@ -254,10 +291,16 @@ class KulutusvaikutusCoordinator(DataUpdateCoordinator[Snapshot]):
         if unit in EnergyConverter.VALID_UNITS and unit != UnitOfEnergy.KILO_WATT_HOUR:
             value = EnergyConverter.convert(value, unit, UnitOfEnergy.KILO_WATT_HOUR)
 
+        added = self._tracker.add_reading(value, now.timestamp())
+        for slot, energy in added.items():
+            self._consumption[slot] = self._consumption.get(slot, 0.0) + energy
+
+        # Consumption from before the month change belongs to the old month.
         month_start, _ = month_bounds(now, self._tz)
-        for slot, energy in self._tracker.add_reading(value, now.timestamp()).items():
-            if slot >= month_start:
-                self._consumption[slot] = self._consumption.get(slot, 0.0) + energy
+        if self._month == month_key(now, self._tz) and any(
+            slot < month_start for slot in added
+        ):
+            self._finalize_previous_month(month_start)
         return True
 
     async def _async_backfill_from_statistics(self, now: datetime) -> None:
@@ -322,9 +365,10 @@ class KulutusvaikutusCoordinator(DataUpdateCoordinator[Snapshot]):
             or now - self._last_full_refresh >= FULL_REFRESH_INTERVAL
         )
         if full:
-            # Include the stored month when a month change is still pending.
-            first = min([month_start, *self._consumption], default=month_start)
-            first = max(first, month_start - 32 * 24 * 3600)
+            # The previous month is needed only until its result is final.
+            first = month_start
+            if self._month != month_key(now, self._tz):
+                first, _ = self._previous_month_bounds(month_start)
             start = dt_util.utc_from_timestamp(first)
         else:
             start = today
@@ -369,44 +413,62 @@ class KulutusvaikutusCoordinator(DataUpdateCoordinator[Snapshot]):
 
     @callback
     def _roll_month_if_needed(self, now: datetime) -> None:
-        """Finalize the stored month when the calendar month has changed."""
+        """Finalize the previous month when the calendar month has changed."""
         current = month_key(now, self._tz)
         if current == self._month:
             return
 
         month_start, _ = month_bounds(now, self._tz)
-        old = {ts: v for ts, v in self._consumption.items() if ts < month_start}
-        if old:
-            old_start, old_end = month_bounds(
-                dt_util.utc_from_timestamp(min(old)), self._tz
-            )
-            result = compute_impact(
-                old, self._prices, old_start, old_end, self.formula.resolution
-            )
-            impact = (
-                None
-                if result.impact is None
-                else result.impact * self._price_multiplier
-            )
-            self._previous = {
-                "month": self._month,
-                "impact": impact,
-                "consumption": result.consumption,
-                "impact_cost": (
-                    None if impact is None else impact * result.consumption / 100
-                ),
-            }
-        else:
-            self._previous = {"month": self._month}
-
+        self._finalize_previous_month(month_start)
         self._month = current
+
+        # The previous month is kept so that a reading arriving just after
+        # the change can still be added to its final figure.
+        keep_from, _ = self._previous_month_bounds(month_start)
         self._consumption = {
-            ts: v for ts, v in self._consumption.items() if ts >= month_start
+            ts: v for ts, v in self._consumption.items() if ts >= keep_from
         }
         self._prices = {
-            ts: price for ts, price in self._prices.items() if ts >= month_start
+            ts: price for ts, price in self._prices.items() if ts >= keep_from
         }
         self._schedule_save()
+
+    def _previous_month_bounds(self, month_start: int) -> tuple[int, int]:
+        return month_bounds(dt_util.utc_from_timestamp(month_start - 1), self._tz)
+
+    @callback
+    def _finalize_previous_month(self, month_start: int) -> None:
+        """Calculate the final impact of the month before month_start."""
+        previous_start, previous_end = self._previous_month_bounds(month_start)
+        label = month_key(dt_util.utc_from_timestamp(previous_start), self._tz)
+        already_final = self._previous.get("month") == label
+
+        consumption = {
+            ts: v
+            for ts, v in self._consumption.items()
+            if previous_start <= ts < previous_end
+        }
+        result = compute_impact(
+            consumption,
+            self._prices,
+            previous_start,
+            previous_end,
+            self.formula.resolution,
+        )
+        if result.impact is None:
+            # Never replace an earlier result with nothing, e.g. when the
+            # prices of the old month are no longer in memory.
+            if not already_final:
+                self._previous = {"month": label}
+            return
+
+        impact = result.impact * self._price_multiplier
+        self._previous = {
+            "month": label,
+            "impact": impact,
+            "consumption": result.consumption,
+            "impact_cost": impact * result.consumption / 100,
+        }
 
     def _chart_data(self, now: datetime) -> dict[str, Any]:
         """Quarter-hour prices with VAT for today and tomorrow, for charts."""
@@ -449,6 +511,21 @@ class KulutusvaikutusCoordinator(DataUpdateCoordinator[Snapshot]):
             "today_max": max(today_values, default=None),
             "tomorrow_available": tomorrow + 12 * 3600 in self._prices,
         }
+        for prefix, day_start, day_end in (
+            ("cheapest", first, tomorrow),
+            ("tomorrow_cheapest", tomorrow, last),
+        ):
+            period = cheapest_period(
+                self._prices, day_start, day_end, self._cheap_period_slots
+            )
+            if period is None:
+                continue
+            period_start, average = period
+            data[f"{prefix}_start"] = dt_util.utc_from_timestamp(period_start)
+            data[f"{prefix}_end"] = dt_util.utc_from_timestamp(
+                period_start + self._cheap_period_slots * SLOT_SECONDS
+            )
+            data[f"{prefix}_average"] = round(average * self._vat_multiplier, 3)
         self._series_cache = (cache_key, data)
         return data
 
@@ -501,6 +578,14 @@ class KulutusvaikutusCoordinator(DataUpdateCoordinator[Snapshot]):
             else current_price - average_price
         )
 
+        chart = self._chart_data(now)
+        today = now.astimezone(self._tz).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        cheapest_start = chart.get("cheapest_start")
+        cheapest_end = chart.get("cheapest_end")
+        extra_costs = self.transfer_price + self.electricity_tax
+
         return Snapshot(
             month=self._month,
             impact=impact,
@@ -523,5 +608,47 @@ class KulutusvaikutusCoordinator(DataUpdateCoordinator[Snapshot]):
                 if (quarter := self._prices.get(slot_start(now.timestamp()))) is None
                 else quarter * self._vat_multiplier
             ),
-            **self._chart_data(now),
+            total_price=(
+                None if effective_price is None else effective_price + extra_costs
+            ),
+            energy_dashboard_price=(
+                None
+                if difference is None
+                else (self.fixed_price + difference + extra_costs) / 100
+            ),
+            cheaper_than_average=None if difference is None else difference < 0,
+            price_rank=price_rank(
+                self._prices,
+                slot_start(now.timestamp()),
+                int(today.timestamp()),
+                int((today + timedelta(days=1)).timestamp()),
+            ),
+            cheapest_active=(
+                None
+                if cheapest_start is None or cheapest_end is None
+                else cheapest_start <= now < cheapest_end
+            ),
+            **chart,
         )
+
+    def diagnostics(self) -> dict[str, Any]:
+        """Return a summary of the internal state for troubleshooting."""
+        return {
+            "month": self._month,
+            "formula": {
+                "resolution": self.formula.resolution,
+                "include_vat": self.formula.include_vat,
+                "floor_zero": self.formula.floor_zero,
+            },
+            "consumption_slots": len(self._consumption),
+            "consumption_kwh": sum(self._consumption.values()),
+            "last_reading": self._tracker.last_value,
+            "last_reading_time": self._tracker.last_ts,
+            "backfilled": self._backfilled,
+            "price_slots": len(self._prices),
+            "first_price": min(self._prices, default=None),
+            "last_price": max(self._prices, default=None),
+            "prices_updated": self._prices_updated,
+            "last_full_refresh": self._last_full_refresh,
+            "previous": self._previous,
+        }

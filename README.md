@@ -110,7 +110,10 @@ Asennus kysyy kaksi sivua tietoja:
 | --- | --- |
 | Kiinteä energian hinta | Sopimuksesi hinta, c/kWh, arvonlisäveroineen. Löytyy sopimusvahvistuksesta tai laskulta. |
 | Perusmaksu kuukaudessa | Sopimuksesi perusmaksu, €/kk. Jos sitä ei ole, jätä 0. |
+| Siirtohinta | Verkkoyhtiösi siirtomaksu, c/kWh arvonlisäveroineen. Vaikuttaa vain *Sähkön kokonaishinta* -sensoriin. Voit jättää arvoksi 0. |
+| Sähkövero | Valmiina 2,918 c/kWh (veroluokka I, sis. alv). Vaikuttaa vain kokonaishintaan. |
 | Arvonlisävero | Valmiina 25,5 %. Muuta vain, jos verokanta muuttuu. |
+| Halvimman jakson pituus | Kuinka pitkää yhtenäistä halvinta jaksoa päivästä etsitään (oletus 3 h). |
 
 Jos valitsit *Muu sopimus*, sivulla 2 kysytään lisäksi:
 
@@ -130,9 +133,14 @@ Valmista. Sensorit ilmestyvät heti. Jos Home Assistantilla on kulutussensorista
 
 | Sopimus | Laskentajakso | Huomiot |
 | --- | --- | --- |
-| **Oomi Jousto** | vartti | Oomin tuotekohtaisten ehtojen (1.4.2026 alkaen) mukaan |
+| **Oomi Jousto** | vartti | Oomin tuotekohtaiset ehdot, 1.4.2026 alkaen |
+| **Lumme Energia Joustosähkö** | vartti | Kuluttajaehdot, 1.1.2026 alkaen |
+| **Helen Välkkysähkö** (myös entinen Väre Välkky) | vartti | Määräaikaisen Välkkysähkön ehdot. Energian hinta ei voi olla negatiivinen. |
+| **Fortum Duo** | tunti | Fortumin tuotesivun kuvauksen mukaan |
 | **Vaasan Sähkö Vaikuttaja** | tunti | Energiamaksun ja omavaikutuksen summa ei voi olla negatiivinen |
 | **Muu sopimus** | vartti tai tunti | Määrität kaavan itse |
+
+Kaavat on tarkistettu yhtiöiden omilta sivuilta joulukuussa 2026. Ehdot voivat muuttua, ja vanhemmissa sopimuksissa voi olla eri ehdot (esimerkiksi Helenin ehdoissa laskentajakso seuraa mittarisi mittausjaksoa: jos mittarisi mittaa vielä tunneittain, valitse *Muu sopimus* ja laskentajaksoksi tunti).
 
 Lähes kaikki kulutusvaikutteiset sopimukset käyttävät samaa peruskaavaa, joten *Muu sopimus* sopii yleensä muillekin yhtiöille. Tarkista laskentajakso oman sopimuksesi ehdoista. Jos haluat yhtiösi valmiiksi listalle, [tee issue](https://github.com/simoautio/ha-kulutusvaikutus/issues) ja liitä mukaan linkki sopimusehtoihin.
 
@@ -147,6 +155,16 @@ Tärkeimmät ensin:
 | **Kulutusvaikutuksen kustannus** | € | Kulutusvaikutus euroina. Miinus = olet säästänyt. |
 | **Pörssihinnan ero keskihintaan nyt** | c/kWh | Miinus = sähkön käyttö juuri nyt parantaa kulutusvaikutustasi. |
 | **Pörssihinta 15 min (sis. alv)** | c/kWh | Meneillään olevan vartin pörssihinta. Sisältää myös päivän ja huomisen hinnat käyrää varten. |
+| **Sähkön kokonaishinta** | c/kWh | Energia + kulutusvaikutus + siirto + sähkövero. |
+
+Automaatioita varten:
+
+| Sensori | Arvo | Mitä se kertoo |
+| --- | --- | --- |
+| Sähkö keskihintaa halvempaa | päällä / pois | Päällä, kun sähkö on nyt kuukauden keskihintaa halvempaa eli sen käyttö pienentää kulutusvaikutustasi. |
+| Halvin jakso käynnissä | päällä / pois | Päällä tämän päivän halvimman yhtenäisen jakson ajan (oletus 3 h). |
+| Halvin jakso alkaa | aika | Milloin päivän halvin jakso alkaa. Attribuuteissa myös jakson loppu, keskihinta ja huomisen jakso. |
+| Vartin sijoitus päivän hinnoissa | 1–96 | 1 = päivän halvin vartti. |
 
 Muut:
 
@@ -158,14 +176,37 @@ Muut:
 | Kuukauden kulutus | kWh | Kuun alusta kertynyt kulutus |
 | Kuukauden energiakustannus | € | (Kiinteä hinta + kulutusvaikutus) × kulutus |
 | Kuukauden sähkölasku | € | Energiakustannus + perusmaksu. Ei sisällä siirtoa eikä sähköveroa. |
+| Energia-näkymän hinta | EUR/kWh | Juuri nyt käytetyn sähkön hinta Energia-näkymää varten, ks. alla |
 | Edellisen kuukauden kulutusvaikutus | c/kWh | Edellisen kuun lopullinen arvo – vertaa tätä laskuusi |
 | Hinnat päivitetty | aika | Milloin pörssihinnat on viimeksi haettu |
 
 Hinnat ovat arvonlisäverollisia.
 
-### Vinkki: automaatio halvalle sähkölle
+### Esimerkki: varaaja päälle halvimman jakson ajaksi
 
-*Pörssihinnan ero keskihintaan nyt* on kätevä ehto automaatioille. Kun se on negatiivinen, sähkö on kuukauden keskihintaa halvempaa ja sen käyttö pienentää kulutusvaikutustasi – hyvä hetki esimerkiksi lämminvesivaraajalle tai auton lataukselle.
+```yaml
+automation:
+  - alias: Varaaja halvimman jakson mukaan
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.oomi_jousto_halvin_jakso_kaynnissa
+    actions:
+      - action: "switch.turn_{{ trigger.to_state.state }}"
+        target:
+          entity_id: switch.lamminvesivaraaja
+```
+
+Jos haluat ohjata laitetta aina kun sähkö on keskimääräistä halvempaa, käytä samalla tavalla sensoria *Sähkö keskihintaa halvempaa*. Vaihda tunnisteet omiisi.
+
+### Energia-näkymä
+
+Home Assistantin Energia-näkymä osaa laskea sähkön kustannukset, kun sille antaa hintasensorin:
+
+1. **Asetukset → Kojelaudat → Energia → Sähköverkko → verkosta kulutettu** (muokkaa kulutuslähdettä).
+2. Valitse **Käytä entiteettiä, joka seuraa nykyistä hintaa**.
+3. Valitse sensori **Energia-näkymän hinta**.
+
+Sensori kertoo, paljonko juuri nyt käytetty kilowattitunti maksaa: kiinteä hinta + (pörssihinta nyt − kuukauden keskihinta) + siirto + sähkövero. Kun Energia-näkymä kertoo tämän kulutuksella vartti kerrallaan, kuukauden summa vastaa kulutusvaikutuksella korjattua laskua. Perusmaksut eivät ole mukana.
 
 ## Pörssihinnan käyrä
 
@@ -221,6 +262,9 @@ Kuukauden aikana näkyvä arvo on arvio kuun alusta tähän hetkeen. Lopullinen 
 **Luku ei täsmää laskuun sentilleen. Miksi?**
 Sähköyhtiö laskee verkkoyhtiön mittarin lukemista, tämä integraatio sinun sensoristasi. Mittaustarkkuus ja ajoitus eroavat hieman. Erot ovat yleensä sentin kymmenyksiä. Jos ero on suurempi, tarkista että sensori mittaa koko talon kulutuksen ja että laskutusjaksosi on kalenterikuukausi.
 
+**Jokin ei toimi. Mistä saan tietoja vian selvittämiseen?**
+Asetukset → Laitteet ja palvelut → Kulutusvaikutus → kolme pistettä → **Lataa vianmääritystiedot**. Liitä tiedosto [issueen](https://github.com/simoautio/ha-kulutusvaikutus/issues). Siinä ei ole henkilötietoja, vain asetuksesi ja laskennan tila.
+
 **Sensori näyttää "Tuntematon".**
 Kulutusvaikutusta ei voi laskea ennen kuin kuussa on kertynyt kulutusta. Odota, että kulutussensorisi päivittyy. Jos hinnat puuttuvat, katso *Hinnat päivitetty* -sensoria ja Home Assistantin lokia.
 
@@ -240,10 +284,11 @@ Suomen hinta-alueen 15 minuutin pörssihinnat haetaan osoitteesta [sahkotin.fi](
 
 - **Kulutus** kerätään kulutussensorin lukeman muutoksista vartti kerrallaan. Jos sensori päivittyy harvemmin kuin vartin välein, kulutus jaetaan tasan kuluneelle ajalle (samoin kuin Oomi jakaa tuntimittauksen neljälle vartille).
 - **Kuukausi** vaihtuu Suomen ajan mukaan. Vaihtuessa lopullinen arvo tallennetaan *Edellisen kuukauden kulutusvaikutus* -sensoriin ja laskenta alkaa alusta.
+- **Siirtohinta** on yksi luku. Yö- ja päiväsiirtoa tai tehomaksua ei ole eroteltu; käytä halutessasi keskimääräistä hintaa.
 - **Arvonlisävero** lisätään kertomalla pörssihinnat verokannalla, myös negatiiviset hinnat.
 - Kerätty kulutus tallennetaan Home Assistantin `.storage`-kansioon, joten se säilyy uudelleenkäynnistyksissä.
 
-Integraatio ei ole Oomin, Vaasan Sähkön tai muun sähköyhtiön tekemä tai tukema. Luvut ovat arvioita; laskutuksessa pätee aina sähköyhtiön oma laskelma.
+Integraatio ei ole minkään sähköyhtiön tekemä tai tukema. Luvut ovat arvioita; laskutuksessa pätee aina sähköyhtiön oma laskelma.
 
 ## Kehittäjille
 

@@ -164,6 +164,30 @@ def test_tracker_ignores_absurdly_long_gaps():
     assert tracker.last_value == 500.0
 
 
+def test_price_rank():
+    prices = {0: 5.0, Q: 1.0, 2 * Q: 3.0, 3 * Q: 3.0, 4 * Q: 0.5}
+    assert calc.price_rank(prices, Q, 0, 4 * Q) == 1
+    assert calc.price_rank(prices, 2 * Q, 0, 4 * Q) == 2
+    assert calc.price_rank(prices, 3 * Q, 0, 4 * Q) == 2
+    assert calc.price_rank(prices, 0, 0, 4 * Q) == 4
+    # The cheaper quarter outside the day does not count.
+    assert calc.price_rank(prices, 4 * Q, 0, 4 * Q) == 1
+    assert calc.price_rank(prices, 9 * Q, 0, 4 * Q) is None
+
+
+def test_cheapest_period():
+    prices = {i * Q: p for i, p in enumerate([5, 4, 1, 2, 6, 1, 2, 9])}
+    start, average = calc.cheapest_period(prices, 0, 8 * Q, 2)
+    assert start == 2 * Q
+    assert approx(average, 1.5)
+    # A run must fit inside the range and have every price.
+    assert calc.cheapest_period(prices, 0, 8 * Q, 8)[0] == 0
+    assert calc.cheapest_period(prices, 0, 8 * Q, 9) is None
+    del prices[3 * Q]
+    assert calc.cheapest_period(prices, 0, 8 * Q, 2)[0] == 5 * Q
+    assert calc.cheapest_period({}, 0, 8 * Q, 2) is None
+
+
 if __name__ == "__main__":
     tests = [value for name, value in sorted(globals().items()) if name.startswith("test_")]
     for test in tests:

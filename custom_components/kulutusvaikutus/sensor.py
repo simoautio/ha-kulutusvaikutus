@@ -14,16 +14,11 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import CURRENCY_EURO, EntityCategory, UnitOfEnergy
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, UNIT_CENTS_PER_KWH
-from .coordinator import (
-    KulutusvaikutusConfigEntry,
-    KulutusvaikutusCoordinator,
-    Snapshot,
-)
+from .const import UNIT_CENTS_PER_KWH, UNIT_EUR_PER_KWH
+from .coordinator import KulutusvaikutusConfigEntry, Snapshot
+from .entity import KulutusvaikutusEntity
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -70,6 +65,15 @@ SENSORS: tuple[KulutusvaikutusSensorDescription, ...] = (
         },
     ),
     _price("effective_price", lambda data: data.effective_price),
+    _price("total_price", lambda data: data.total_price),
+    KulutusvaikutusSensorDescription(
+        key="energy_dashboard_price",
+        translation_key="energy_dashboard_price",
+        native_unit_of_measurement=UNIT_EUR_PER_KWH,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=4,
+        value_fn=lambda data: data.energy_dashboard_price,
+    ),
     _price("weighted_average_price", lambda data: data.weighted_average),
     _price("average_spot_price", lambda data: data.average_price),
     _price("current_spot_price", lambda data: data.current_price),
@@ -87,6 +91,25 @@ SENSORS: tuple[KulutusvaikutusSensorDescription, ...] = (
     ),
     _price(
         "current_price_difference", lambda data: data.current_price_difference
+    ),
+    KulutusvaikutusSensorDescription(
+        key="price_rank",
+        translation_key="price_rank",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda data: data.price_rank,
+    ),
+    KulutusvaikutusSensorDescription(
+        key="cheapest_period_start",
+        translation_key="cheapest_period_start",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=lambda data: data.cheapest_start,
+        attributes_fn=lambda data: {
+            "end": data.cheapest_end,
+            "average_price": data.cheapest_average,
+            "tomorrow_start": data.tomorrow_cheapest_start,
+            "tomorrow_end": data.tomorrow_cheapest_end,
+            "tomorrow_average_price": data.tomorrow_cheapest_average,
+        },
     ),
     KulutusvaikutusSensorDescription(
         key="consumption",
@@ -125,39 +148,18 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the sensors of a config entry."""
-    coordinator = entry.runtime_data
     async_add_entities(
-        KulutusvaikutusSensor(coordinator, entry, description)
+        KulutusvaikutusSensor(entry.runtime_data, entry, description)
         for description in SENSORS
     )
 
 
-class KulutusvaikutusSensor(
-    CoordinatorEntity[KulutusvaikutusCoordinator], SensorEntity
-):
-    """A value calculated by the Kulutusvaikutus coordinator."""
+class KulutusvaikutusSensor(KulutusvaikutusEntity, SensorEntity):
+    """A value calculated by the coordinator."""
 
     entity_description: KulutusvaikutusSensorDescription
-    _attr_has_entity_name = True
     # The price list is large and already kept as history by the state itself.
     _unrecorded_attributes = frozenset({"prices"})
-
-    def __init__(
-        self,
-        coordinator: KulutusvaikutusCoordinator,
-        entry: KulutusvaikutusConfigEntry,
-        description: KulutusvaikutusSensorDescription,
-    ) -> None:
-        """Initialize the sensor."""
-        super().__init__(coordinator)
-        self.entity_description = description
-        self._attr_unique_id = f"{entry.entry_id}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            entry_type=DeviceEntryType.SERVICE,
-            manufacturer="Kulutusvaikutus",
-        )
 
     @property
     def native_value(self) -> Any:

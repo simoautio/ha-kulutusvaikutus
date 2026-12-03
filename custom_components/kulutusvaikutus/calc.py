@@ -199,3 +199,42 @@ def compute_impact(
         consumption=total_consumption,
         periods=len(period_prices),
     )
+
+
+def price_rank(
+    prices: Mapping[int, float], slot: int, start: int, end: int
+) -> int | None:
+    """Return the rank of a quarter hour among those in [start, end).
+
+    1 is the cheapest. Quarters with an equal price share the better rank.
+    """
+    price = prices.get(slot)
+    if price is None:
+        return None
+    return 1 + sum(
+        1 for ts, other in prices.items() if start <= ts < end and other < price
+    )
+
+
+def cheapest_period(
+    prices: Mapping[int, float], start: int, end: int, slots: int
+) -> tuple[int, float] | None:
+    """Find the cheapest run of consecutive quarter hours within [start, end).
+
+    Returns the start of the run and its average price, or None when no
+    complete run with known prices exists. The earliest run wins a tie.
+    """
+    if slots <= 0:
+        return None
+    best: tuple[int, float] | None = None
+    first = start
+    while first + slots * SLOT_SECONDS <= end:
+        values = [
+            prices.get(first + index * SLOT_SECONDS) for index in range(slots)
+        ]
+        if all(value is not None for value in values):
+            average = sum(values) / slots  # type: ignore[arg-type]
+            if best is None or average < best[1] - 1e-9:
+                best = (first, average)
+        first += SLOT_SECONDS
+    return best

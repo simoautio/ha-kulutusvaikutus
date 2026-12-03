@@ -18,15 +18,21 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_BASE_FEE,
+    CONF_CHEAP_PERIOD_HOURS,
+    CONF_ELECTRICITY_TAX,
     CONF_ENERGY_SENSOR,
     CONF_FIXED_PRICE,
     CONF_FLOOR_ZERO,
     CONF_INCLUDE_VAT,
     CONF_PROVIDER,
     CONF_RESOLUTION,
+    CONF_TRANSFER_PRICE,
     CONF_VAT_PERCENT,
     DEFAULT_BASE_FEE,
+    DEFAULT_CHEAP_PERIOD_HOURS,
+    DEFAULT_ELECTRICITY_TAX,
     DEFAULT_FIXED_PRICE,
+    DEFAULT_TRANSFER_PRICE,
     DEFAULT_VAT_PERCENT,
     DOMAIN,
     PROVIDER_CUSTOM,
@@ -35,6 +41,7 @@ from .const import (
     PROVIDERS,
     RESOLUTION_HOUR,
     RESOLUTION_QUARTER,
+    UNIT_CENTS_PER_KWH,
 )
 
 
@@ -56,43 +63,40 @@ def _energy_sensor_selector() -> selector.EntitySelector:
     )
 
 
+def _number(
+    maximum: float, step: float, unit: str
+) -> selector.NumberSelector:
+    return selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=0,
+            max=maximum,
+            step=step,
+            unit_of_measurement=unit,
+            mode=selector.NumberSelectorMode.BOX,
+        )
+    )
+
+
 def _contract_schema(provider: str, defaults: dict[str, Any]) -> vol.Schema:
     """Schema of the contract details, with formula fields for custom."""
+
+    def required(key: str, default: Any) -> vol.Required:
+        return vol.Required(key, default=defaults.get(key, default))
+
     fields: dict[Any, Any] = {
-        vol.Required(
-            CONF_FIXED_PRICE,
-            default=defaults.get(CONF_FIXED_PRICE, DEFAULT_FIXED_PRICE),
-        ): selector.NumberSelector(
-            selector.NumberSelectorConfig(
-                min=0,
-                max=100,
-                step=0.001,
-                unit_of_measurement="c/kWh",
-                mode=selector.NumberSelectorMode.BOX,
-            )
+        required(CONF_FIXED_PRICE, DEFAULT_FIXED_PRICE): _number(
+            100, 0.001, UNIT_CENTS_PER_KWH
         ),
-        vol.Required(
-            CONF_BASE_FEE, default=defaults.get(CONF_BASE_FEE, DEFAULT_BASE_FEE)
-        ): selector.NumberSelector(
-            selector.NumberSelectorConfig(
-                min=0,
-                max=1000,
-                step=0.01,
-                unit_of_measurement="€",
-                mode=selector.NumberSelectorMode.BOX,
-            )
+        required(CONF_BASE_FEE, DEFAULT_BASE_FEE): _number(1000, 0.01, "€"),
+        required(CONF_TRANSFER_PRICE, DEFAULT_TRANSFER_PRICE): _number(
+            100, 0.001, UNIT_CENTS_PER_KWH
         ),
-        vol.Required(
-            CONF_VAT_PERCENT,
-            default=defaults.get(CONF_VAT_PERCENT, DEFAULT_VAT_PERCENT),
-        ): selector.NumberSelector(
-            selector.NumberSelectorConfig(
-                min=0,
-                max=100,
-                step=0.1,
-                unit_of_measurement="%",
-                mode=selector.NumberSelectorMode.BOX,
-            )
+        required(CONF_ELECTRICITY_TAX, DEFAULT_ELECTRICITY_TAX): _number(
+            100, 0.001, UNIT_CENTS_PER_KWH
+        ),
+        required(CONF_VAT_PERCENT, DEFAULT_VAT_PERCENT): _number(100, 0.1, "%"),
+        required(CONF_CHEAP_PERIOD_HOURS, DEFAULT_CHEAP_PERIOD_HOURS): _number(
+            24, 0.25, "h"
         ),
     }
     if provider == PROVIDER_CUSTOM:
@@ -107,12 +111,8 @@ def _contract_schema(provider: str, defaults: dict[str, Any]) -> vol.Schema:
                         translation_key=CONF_RESOLUTION,
                     )
                 ),
-                vol.Required(
-                    CONF_INCLUDE_VAT, default=defaults.get(CONF_INCLUDE_VAT, True)
-                ): selector.BooleanSelector(),
-                vol.Required(
-                    CONF_FLOOR_ZERO, default=defaults.get(CONF_FLOOR_ZERO, False)
-                ): selector.BooleanSelector(),
+                required(CONF_INCLUDE_VAT, True): selector.BooleanSelector(),
+                required(CONF_FLOOR_ZERO, False): selector.BooleanSelector(),
             }
         )
     return vol.Schema(fields)
@@ -215,6 +215,11 @@ class KulutusvaikutusOptionsFlow(OptionsFlow):
         """Ask for the prices and, for a custom contract, the formula."""
         if user_input is not None:
             self._options.update(_normalize(user_input))
+            # Follow the contract in the name unless the user has renamed it.
+            title = PROVIDER_TITLES[self._options[CONF_PROVIDER]]
+            entry = self.config_entry
+            if entry.title in PROVIDER_TITLES.values() and entry.title != title:
+                self.hass.config_entries.async_update_entry(entry, title=title)
             return self.async_create_entry(data=self._options)
 
         current = {**self.config_entry.data, **self.config_entry.options}

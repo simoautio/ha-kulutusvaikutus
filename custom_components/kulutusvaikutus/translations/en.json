@@ -19,7 +19,10 @@
         "data": {
           "fixed_price": "Fixed energy price",
           "base_fee": "Basic fee per month",
+          "transfer_price": "Transfer price",
+          "electricity_tax": "Electricity tax",
           "vat_percent": "Value added tax",
+          "cheap_period_hours": "Length of the cheapest period",
           "resolution": "Calculation period",
           "include_vat": "Add VAT to the consumption impact",
           "floor_zero": "Energy price cannot be negative"
@@ -28,7 +31,10 @@
           "fixed_price": "The fixed price of the contract without the consumption impact.",
           "base_fee": "Monthly basic fee.",
           "resolution": "Whether the consumption impact is calculated per quarter hour or per hour.",
-          "floor_zero": "The sum of the fixed price and the consumption impact is limited to at least zero."
+          "floor_zero": "The sum of the fixed price and the consumption impact is limited to at least zero.",
+          "transfer_price": "Your grid company's transfer fee per kilowatt-hour, including VAT. Only used for the total price. Leave 0 to leave it out.",
+          "electricity_tax": "Electricity tax and security of supply fee, including VAT. Only used for the total price.",
+          "cheap_period_hours": "How long a continuous cheapest period to look for each day, for example for a water heater or car charging."
         }
       }
     },
@@ -43,6 +49,10 @@
         "data": {
           "provider": "Electricity contract",
           "energy_sensor": "Consumption sensor"
+        },
+        "data_description": {
+          "provider": "The contract determines the formula. Choose \"Other contract\" if yours is not listed.",
+          "energy_sensor": "An increasing energy meter, for example the total consumption from your main meter or a P1 reader."
         }
       },
       "contract": {
@@ -51,10 +61,22 @@
         "data": {
           "fixed_price": "Fixed energy price",
           "base_fee": "Basic fee per month",
+          "transfer_price": "Transfer price",
+          "electricity_tax": "Electricity tax",
           "vat_percent": "Value added tax",
+          "cheap_period_hours": "Length of the cheapest period",
           "resolution": "Calculation period",
           "include_vat": "Add VAT to the consumption impact",
           "floor_zero": "Energy price cannot be negative"
+        },
+        "data_description": {
+          "fixed_price": "The fixed price of the contract without the consumption impact.",
+          "base_fee": "Monthly basic fee.",
+          "resolution": "Whether the consumption impact is calculated per quarter hour or per hour.",
+          "floor_zero": "The sum of the fixed price and the consumption impact is limited to at least zero.",
+          "transfer_price": "Your grid company's transfer fee per kilowatt-hour, including VAT. Only used for the total price. Leave 0 to leave it out.",
+          "electricity_tax": "Electricity tax and security of supply fee, including VAT. Only used for the total price.",
+          "cheap_period_hours": "How long a continuous cheapest period to look for each day, for example for a water heater or car charging."
         }
       }
     }
@@ -63,6 +85,9 @@
     "provider": {
       "options": {
         "oomi_jousto": "Oomi Jousto",
+        "lumme_joustosahko": "Lumme Energia Joustosähkö",
+        "helen_valkkysahko": "Helen Välkkysähkö (also Väre Välkky)",
+        "fortum_duo": "Fortum Duo",
         "vaasan_sahko_vaikuttaja": "Vaasan Sähkö Vaikuttaja",
         "custom": "Other contract (define the formula)"
       }
@@ -114,6 +139,26 @@
       },
       "prices_updated": {
         "name": "Prices updated"
+      },
+      "total_price": {
+        "name": "Total electricity price"
+      },
+      "energy_dashboard_price": {
+        "name": "Energy dashboard price"
+      },
+      "price_rank": {
+        "name": "Quarter-hour rank in today's prices"
+      },
+      "cheapest_period_start": {
+        "name": "Cheapest period starts"
+      }
+    },
+    "binary_sensor": {
+      "cheaper_than_average": {
+        "name": "Electricity cheaper than average"
+      },
+      "cheapest_period_active": {
+        "name": "Cheapest period active"
       }
     }
   }
